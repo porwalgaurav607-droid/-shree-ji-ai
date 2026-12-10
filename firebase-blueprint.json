@@ -1,0 +1,216 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile, subscription tier, daily image usage, and record counts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "description": "Verified Google email" },
+        "phoneNumber": { "type": "string", "description": "Verified phone number if signed in via Phone OTP" },
+        "displayName": { "type": "string", "description": "Display name" },
+        "photoUrl": { "type": "string", "description": "Profile avatar URL" },
+        "planId": { "type": "string", "enum": ["free", "pro_7", "pro_15", "pro_30"] },
+        "unlimitedAccess": { "type": "boolean", "description": "Admin-granted unlimited access across features" },
+        "planExpiresAtMillis": { "type": "integer", "description": "Epoch millis when Pro plan expires; 0 for free" },
+        "imagesUsedToday": { "type": "integer", "description": "Count of AI images generated today" },
+        "lastImageDate": { "type": "string", "description": "YYYY-MM-DD date of last image quota reset" },
+        "lastPaymentId": { "type": "string", "description": "Most recent Razorpay payment ID" },
+        "lastPaymentAmountInr": { "type": "integer", "description": "Amount paid in INR for latest subscription" },
+        "chatsCount": { "type": "integer" },
+        "tasksCount": { "type": "integer" },
+        "notebooksCount": { "type": "integer" },
+        "imagesCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": [
+        "userId", "email", "phoneNumber", "displayName", "photoUrl", "planId", "unlimitedAccess",
+        "planExpiresAtMillis", "imagesUsedToday", "lastImageDate",
+        "lastPaymentId", "lastPaymentAmountInr",
+        "chatsCount", "tasksCount", "notebooksCount", "imagesCount",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "Saved AI conversation thread metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "modeHint": { "type": "string" },
+        "lastMessagePreview": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "modeHint", "lastMessagePreview", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside a user's chat thread.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "role", "content", "createdAt"]
+    },
+    "TaskItem": {
+      "title": "TaskItem",
+      "description": "User productivity task.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "priority": { "type": "string", "enum": ["Low", "Normal", "High"] },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "priority", "completed", "createdAt", "updatedAt"]
+    },
+    "NotebookEntry": {
+      "title": "NotebookEntry",
+      "description": "Shree Ji Notebook entry with note body and latest AI output.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "lastAiOutput": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "content", "lastAiOutput", "createdAt", "updatedAt"]
+    },
+    "GeneratedImageRecord": {
+      "title": "GeneratedImageRecord",
+      "description": "Saved AI generated image metadata and compressed image payload.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "prompt": { "type": "string" },
+        "aspectRatio": { "type": "string" },
+        "imageBase64": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "prompt", "aspectRatio", "imageBase64", "createdAt"]
+    },
+    "AppGlobalConfig": {
+      "title": "AppGlobalConfig",
+      "description": "Global branding, theme preset, festival banner/voice, trending photo slots, ad slots, feature toggles, Razorpay Key ID, and plan pricing/limits.",
+      "type": "object",
+      "properties": {
+        "customLogoBase64": { "type": "string" },
+        "chatBackgroundBase64": { "type": "string" },
+        "chatBackgroundType": { "type": "string", "enum": ["none", "image", "video", "animated_aurora", "animated_cosmic", "animated_gold"] },
+        "chatBackgroundVideoUrl": { "type": "string" },
+        "companySupportGmail": { "type": "string" },
+        "secondaryAdminEmail": { "type": "string" },
+        "globalUnlimitedMode": { "type": "boolean" },
+        "trendingPhoto1": { "type": "string" },
+        "trendingPhoto2": { "type": "string" },
+        "trendingPhoto3": { "type": "string" },
+        "trendingPhoto4": { "type": "string" },
+        "trendingTitle1": { "type": "string" },
+        "trendingTitle2": { "type": "string" },
+        "trendingTitle3": { "type": "string" },
+        "trendingTitle4": { "type": "string" },
+        "festivalBannerText": { "type": "string" },
+        "customSpokenGreeting": { "type": "string" },
+        "appThemePreset": { "type": "string", "enum": ["obsidian_tech", "cyber_matrix", "royal_saffron", "violet_aurora", "crimson_pro", "emerald_carbon"] },
+        "adsEnabled": { "type": "boolean" },
+        "imageGenEnabled": { "type": "boolean" },
+        "adBannerCode": { "type": "string" },
+        "adInterstitialCode": { "type": "string" },
+        "razorpayKeyId": { "type": "string" },
+        "razorpayMerchantName": { "type": "string" },
+        "freeDailyLimit": { "type": "integer" },
+        "pro7PriceInr": { "type": "integer" },
+        "pro7DailyLimit": { "type": "integer" },
+        "pro15PriceInr": { "type": "integer" },
+        "pro15DailyLimit": { "type": "integer" },
+        "pro30PriceInr": { "type": "integer" },
+        "pro30DailyLimit": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "customLogoBase64", "chatBackgroundBase64", "chatBackgroundType",
+        "chatBackgroundVideoUrl", "companySupportGmail", "secondaryAdminEmail",
+        "globalUnlimitedMode",
+        "trendingPhoto1", "trendingPhoto2", "trendingPhoto3", "trendingPhoto4",
+        "trendingTitle1", "trendingTitle2", "trendingTitle3", "trendingTitle4",
+        "festivalBannerText", "customSpokenGreeting", "appThemePreset",
+        "adsEnabled", "imageGenEnabled",
+        "adBannerCode", "adInterstitialCode", "razorpayKeyId", "razorpayMerchantName",
+        "freeDailyLimit", "pro7PriceInr", "pro7DailyLimit",
+        "pro15PriceInr", "pro15DailyLimit", "pro30PriceInr",
+        "pro30DailyLimit", "updatedAt"
+      ]
+    },
+    "AdminSecretsConfig": {
+      "title": "AdminSecretsConfig",
+      "description": "Owner-only API keys, AI provider settings, and Razorpay secret.",
+      "type": "object",
+      "properties": {
+        "chatProvider": { "type": "string", "enum": ["firebase_ai", "openai", "gemini_rest"] },
+        "chatApiKey": { "type": "string" },
+        "chatModel": { "type": "string" },
+        "chatBaseUrl": { "type": "string" },
+        "imageProvider": { "type": "string", "enum": ["firebase_ai", "openai", "gemini_rest"] },
+        "imageApiKey": { "type": "string" },
+        "imageModel": { "type": "string" },
+        "razorpayKeySecret": { "type": "string" },
+        "bankAccountHolder": { "type": "string" },
+        "bankName": { "type": "string" },
+        "bankAccountNumber": { "type": "string" },
+        "bankIfsc": { "type": "string" },
+        "businessUpiId": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "chatProvider", "chatApiKey", "chatModel", "chatBaseUrl",
+        "imageProvider", "imageApiKey", "imageModel",
+        "razorpayKeySecret", "bankAccountHolder", "bankName",
+        "bankAccountNumber", "bankIfsc", "businessUpiId", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user profile and subscription state."
+    },
+    "/users/{userId}/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatThread" },
+      "description": "User AI chat thread headers."
+    },
+    "/users/{userId}/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages belonging to a user's chat thread."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/TaskItem" },
+      "description": "User tasks."
+    },
+    "/users/{userId}/notebooks/{notebookId}": {
+      "schema": { "$ref": "#/entities/NotebookEntry" },
+      "description": "User Shree Ji Notebook entries."
+    },
+    "/users/{userId}/generatedImages/{imageId}": {
+      "schema": { "$ref": "#/entities/GeneratedImageRecord" },
+      "description": "User AI generated images."
+    },
+    "/appConfig/{configId}": {
+      "schema": { "$ref": "#/entities/AppGlobalConfig" },
+      "description": "Global branding, ad snippets, toggles, and subscription pricing (doc id: global)."
+    },
+    "/adminSecrets/{secretId}": {
+      "schema": { "$ref": "#/entities/AdminSecretsConfig" },
+      "description": "Owner-only secrets for API keys and Razorpay secret (doc id: config)."
+    }
+  }
+}

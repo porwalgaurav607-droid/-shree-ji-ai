@@ -1,0 +1,6 @@
+{
+  "name": "Shree Ji AI",
+  "description": "Sleek, modern AI assistant workspace with Chat, Tasks, Shree Ji Notebook, AI Image Generator, Razorpay Pro subscriptions, and private owner Admin Panel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

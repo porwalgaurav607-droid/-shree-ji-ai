@@ -1,0 +1,435 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isPrimaryAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'porwalgaurav607@gmail.com';
+    }
+
+    function isSecondaryAdmin() {
+      let cfgPath = /databases/$(database)/documents/appConfig/global;
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             exists(cfgPath) &&
+             ('secondaryAdminEmail' in get(cfgPath).data) &&
+             get(cfgPath).data.secondaryAdminEmail is string &&
+             get(cfgPath).data.secondaryAdminEmail.size() > 3 &&
+             request.auth.token.email.lower() == get(cfgPath).data.secondaryAdminEmail.lower();
+    }
+
+    function isAdmin() {
+      return isPrimaryAdmin() || isSecondaryAdmin();
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidPlanId(planId) {
+      return planId in ['free', 'pro_7', 'pro_15', 'pro_30'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() <= 200 &&
+             data.phoneNumber is string && data.phoneNumber.size() <= 40 &&
+             data.displayName is string && data.displayName.size() <= 120 &&
+             data.photoUrl is string && data.photoUrl.size() <= 1000 &&
+             isValidPlanId(data.planId) &&
+             (!('unlimitedAccess' in data) || data.unlimitedAccess is bool) &&
+             data.planExpiresAtMillis is int && data.planExpiresAtMillis >= 0 &&
+             data.imagesUsedToday is int && data.imagesUsedToday >= 0 && data.imagesUsedToday <= 2000 &&
+             data.lastImageDate is string && data.lastImageDate.size() <= 20 &&
+             data.lastPaymentId is string && data.lastPaymentId.size() <= 128 &&
+             data.lastPaymentAmountInr is int && data.lastPaymentAmountInr >= 0 && data.lastPaymentAmountInr <= 1000000 &&
+             data.chatsCount is int && data.chatsCount >= 0 &&
+             data.tasksCount is int && data.tasksCount >= 0 &&
+             data.notebooksCount is int && data.notebooksCount >= 0 &&
+             data.imagesCount is int && data.imagesCount >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatThread(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.modeHint is string && data.modeHint.size() <= 600 &&
+             data.lastMessagePreview is string && data.lastMessagePreview.size() <= 400 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.userId == userId &&
+             data.role in ['user', 'assistant'] &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 32000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidTaskItem(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 300 &&
+             data.priority in ['Low', 'Normal', 'High'] &&
+             data.completed is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidNotebookEntry(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.content is string && data.content.size() <= 50000 &&
+             data.lastAiOutput is string && data.lastAiOutput.size() <= 32000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidGeneratedImage(data, userId) {
+      return data.userId == userId &&
+             data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 1000 &&
+             data.aspectRatio is string && data.aspectRatio.size() <= 20 &&
+             data.imageBase64 is string && data.imageBase64.size() <= 450000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidAppThemePreset(preset) {
+      return preset in [
+        'obsidian_tech', 'cyber_matrix', 'royal_saffron',
+        'violet_aurora', 'crimson_pro', 'emerald_carbon'
+      ];
+    }
+
+    function isValidChatBackgroundType(bgType) {
+      return bgType in ['none', 'image', 'video'] ||
+             bgType.matches('^animated_[a-zA-Z0-9_]{1,40}$') ||
+             bgType.matches('^custom_[a-zA-Z0-9_\\-]{1,40}$');
+    }
+
+    function isValidAppGlobalConfig(data) {
+      return data.customLogoBase64 is string && data.customLogoBase64.size() <= 400000 &&
+             data.chatBackgroundBase64 is string && data.chatBackgroundBase64.size() <= 200000 &&
+             (!('chatBackgroundType' in data) || isValidChatBackgroundType(data.chatBackgroundType)) &&
+             (!('chatBackgroundVideoUrl' in data) || (data.chatBackgroundVideoUrl is string && data.chatBackgroundVideoUrl.size() <= 1000)) &&
+             (!('companySupportGmail' in data) || (data.companySupportGmail is string && data.companySupportGmail.size() <= 200)) &&
+             (!('secondaryAdminEmail' in data) || (data.secondaryAdminEmail is string && data.secondaryAdminEmail.size() <= 200)) &&
+             data.globalUnlimitedMode is bool &&
+             data.trendingPhoto1 is string && data.trendingPhoto1.size() <= 180000 &&
+             data.trendingPhoto2 is string && data.trendingPhoto2.size() <= 180000 &&
+             data.trendingPhoto3 is string && data.trendingPhoto3.size() <= 180000 &&
+             data.trendingPhoto4 is string && data.trendingPhoto4.size() <= 180000 &&
+             data.trendingTitle1 is string && data.trendingTitle1.size() <= 120 &&
+             data.trendingTitle2 is string && data.trendingTitle2.size() <= 120 &&
+             data.trendingTitle3 is string && data.trendingTitle3.size() <= 120 &&
+             data.trendingTitle4 is string && data.trendingTitle4.size() <= 120 &&
+             data.festivalBannerText is string && data.festivalBannerText.size() <= 500 &&
+             data.customSpokenGreeting is string && data.customSpokenGreeting.size() <= 500 &&
+             isValidAppThemePreset(data.appThemePreset) &&
+             data.adsEnabled is bool &&
+             data.imageGenEnabled is bool &&
+             data.adBannerCode is string && data.adBannerCode.size() <= 20000 &&
+             data.adInterstitialCode is string && data.adInterstitialCode.size() <= 20000 &&
+             data.razorpayKeyId is string && data.razorpayKeyId.size() <= 200 &&
+             (!('razorpayMerchantName' in data) || (data.razorpayMerchantName is string && data.razorpayMerchantName.size() <= 120)) &&
+             data.freeDailyLimit is int && data.freeDailyLimit >= 0 && data.freeDailyLimit <= 1000 &&
+             data.pro7PriceInr is int && data.pro7PriceInr >= 1 && data.pro7PriceInr <= 100000 &&
+             data.pro7DailyLimit is int && data.pro7DailyLimit >= 0 && data.pro7DailyLimit <= 1000 &&
+             data.pro15PriceInr is int && data.pro15PriceInr >= 1 && data.pro15PriceInr <= 100000 &&
+             data.pro15DailyLimit is int && data.pro15DailyLimit >= 0 && data.pro15DailyLimit <= 1000 &&
+             data.pro30PriceInr is int && data.pro30PriceInr >= 1 && data.pro30PriceInr <= 100000 &&
+             data.pro30DailyLimit is int && data.pro30DailyLimit >= 0 && data.pro30DailyLimit <= 1000 &&
+             (!('customAnimationsJson' in data) || (data.customAnimationsJson is string && data.customAnimationsJson.size() <= 16000)) &&
+             (!('trendingAnnouncementText' in data) || (data.trendingAnnouncementText is string && data.trendingAnnouncementText.size() <= 500)) &&
+             (!('trendingAnnouncementVersion' in data) || (data.trendingAnnouncementVersion is int && data.trendingAnnouncementVersion >= 0)) &&
+             (!('newAnimationBannerText' in data) || (data.newAnimationBannerText is string && data.newAnimationBannerText.size() <= 500)) &&
+             (!('newAnimationVersion' in data) || (data.newAnimationVersion is int && data.newAnimationVersion >= 0)) &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAdminSecretsConfig(data) {
+      return data.chatProvider in ['firebase_ai', 'openai', 'gemini_rest', 'custom_assistant'] &&
+             data.chatApiKey is string && data.chatApiKey.size() <= 500 &&
+             data.chatModel is string && data.chatModel.size() <= 120 &&
+             data.chatBaseUrl is string && data.chatBaseUrl.size() <= 500 &&
+             data.imageProvider in ['firebase_ai', 'openai', 'gemini_rest'] &&
+             data.imageApiKey is string && data.imageApiKey.size() <= 500 &&
+             data.imageModel is string && data.imageModel.size() <= 120 &&
+             (!('voiceProvider' in data) || data.voiceProvider in ['firebase_ai', 'gemini_rest', 'openai', 'elevenlabs']) &&
+             (!('voiceApiKey' in data) || (data.voiceApiKey is string && data.voiceApiKey.size() <= 500)) &&
+             (!('voiceModel' in data) || (data.voiceModel is string && data.voiceModel.size() <= 160)) &&
+             data.razorpayKeySecret is string && data.razorpayKeySecret.size() <= 500 &&
+             (!('bankAccountHolder' in data) || (data.bankAccountHolder is string && data.bankAccountHolder.size() <= 150)) &&
+             (!('bankName' in data) || (data.bankName is string && data.bankName.size() <= 150)) &&
+             (!('bankAccountNumber' in data) || (data.bankAccountNumber is string && data.bankAccountNumber.size() <= 60)) &&
+             (!('bankIfsc' in data) || (data.bankIfsc is string && data.bankIfsc.size() <= 30)) &&
+             (!('businessUpiId' in data) || (data.businessUpiId is string && data.businessUpiId.size() <= 120)) &&
+             (!('externalBridgeEnabled' in data) || data.externalBridgeEnabled is bool) &&
+             (!('externalBridgeName' in data) || (data.externalBridgeName is string && data.externalBridgeName.size() <= 120)) &&
+             (!('externalWebhookUrl' in data) || (data.externalWebhookUrl is string && data.externalWebhookUrl.size() <= 500)) &&
+             (!('externalBridgeToken' in data) || (data.externalBridgeToken is string && data.externalBridgeToken.size() <= 250)) &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // 1. User Profiles (PII isolated to Owner and verified Admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'email', 'phoneNumber', 'displayName', 'photoUrl', 'planId', 'unlimitedAccess',
+                         'planExpiresAtMillis', 'imagesUsedToday', 'lastImageDate',
+                         'lastPaymentId', 'lastPaymentAmountInr',
+                         'chatsCount', 'tasksCount', 'notebooksCount', 'imagesCount',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'email', 'phoneNumber', 'displayName', 'photoUrl', 'planId', 'unlimitedAccess',
+                         'planExpiresAtMillis', 'imagesUsedToday', 'lastImageDate',
+                         'lastPaymentId', 'lastPaymentAmountInr',
+                         'chatsCount', 'tasksCount', 'notebooksCount', 'imagesCount',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().planId == 'free' &&
+                       incoming().unlimitedAccess == false &&
+                       incoming().planExpiresAtMillis == 0 &&
+                       incoming().imagesUsedToday == 0 &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isValidId(userId) &&
+                       isSignedIn() &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (
+                           isOwner(userId) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'email', 'phoneNumber', 'displayName', 'photoUrl', 'planId',
+                             'planExpiresAtMillis', 'imagesUsedToday', 'lastImageDate',
+                             'lastPaymentId', 'lastPaymentAmountInr',
+                             'chatsCount', 'tasksCount', 'notebooksCount', 'imagesCount',
+                             'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // 2. Chat Threads
+      match /chats/{chatId} {
+        allow get: if isValidId(userId) && isValidId(chatId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isValidId(userId) && isValidId(chatId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'modeHint', 'lastMessagePreview', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'modeHint', 'lastMessagePreview', 'createdAt', 'updatedAt']) &&
+                         isValidChatThread(incoming(), userId);
+
+        allow update: if isValidId(userId) && isValidId(chatId) &&
+                         isOwner(userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidChatThread(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'modeHint', 'lastMessagePreview', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(chatId) && (isOwner(userId) || isAdmin());
+
+        // 2b. Chat Messages
+        match /messages/{messageId} {
+          allow get: if isValidId(userId) && isValidId(chatId) && isValidId(messageId) && (isOwner(userId) || isAdmin());
+          allow list: if isValidId(userId) && isValidId(chatId) && (isOwner(userId) || isAdmin());
+
+          allow create: if isValidId(userId) && isValidId(chatId) && isValidId(messageId) &&
+                           isOwner(userId) &&
+                           incoming().keys().hasAll(['userId', 'role', 'content', 'createdAt']) &&
+                           incoming().keys().hasOnly(['userId', 'role', 'content', 'createdAt']) &&
+                           isValidChatMessage(incoming(), userId);
+
+          allow update: if false;
+          allow delete: if isValidId(userId) && isValidId(chatId) && isValidId(messageId) && (isOwner(userId) || isAdmin());
+        }
+      }
+
+      // 3. Tasks
+      match /tasks/{taskId} {
+        allow get: if isValidId(userId) && isValidId(taskId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isValidId(userId) && isValidId(taskId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'priority', 'completed', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'priority', 'completed', 'createdAt', 'updatedAt']) &&
+                         isValidTaskItem(incoming(), userId);
+
+        allow update: if isValidId(userId) && isValidId(taskId) &&
+                         isOwner(userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTaskItem(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'priority', 'completed', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(taskId) && (isOwner(userId) || isAdmin());
+      }
+
+      // 4. Shree Ji Notebook Entries
+      match /notebooks/{notebookId} {
+        allow get: if isValidId(userId) && isValidId(notebookId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isValidId(userId) && isValidId(notebookId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'content', 'lastAiOutput', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'content', 'lastAiOutput', 'createdAt', 'updatedAt']) &&
+                         isValidNotebookEntry(incoming(), userId);
+
+        allow update: if isValidId(userId) && isValidId(notebookId) &&
+                         isOwner(userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidNotebookEntry(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'lastAiOutput', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(notebookId) && (isOwner(userId) || isAdmin());
+      }
+
+      // 5. Generated AI Images
+      match /generatedImages/{imageId} {
+        allow get: if isValidId(userId) && isValidId(imageId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isValidId(userId) && isValidId(imageId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'prompt', 'aspectRatio', 'imageBase64', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'prompt', 'aspectRatio', 'imageBase64', 'createdAt']) &&
+                         isValidGeneratedImage(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(imageId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // 6. Global App Config (Public non-sensitive branding/pricing readable on launch, writable ONLY by verified owner Admin)
+    match /appConfig/{configId} {
+      allow get: if configId == 'global';
+      allow list: if false;
+
+      allow create: if isAdmin() &&
+                       configId == 'global' &&
+                       incoming().keys().hasAll([
+                         'customLogoBase64', 'chatBackgroundBase64', 'globalUnlimitedMode',
+                         'trendingPhoto1', 'trendingPhoto2', 'trendingPhoto3', 'trendingPhoto4',
+                         'trendingTitle1', 'trendingTitle2', 'trendingTitle3', 'trendingTitle4',
+                         'festivalBannerText', 'customSpokenGreeting', 'appThemePreset',
+                         'adsEnabled', 'imageGenEnabled',
+                         'adBannerCode', 'adInterstitialCode', 'razorpayKeyId', 'razorpayMerchantName',
+                         'freeDailyLimit', 'pro7PriceInr', 'pro7DailyLimit',
+                         'pro15PriceInr', 'pro15DailyLimit', 'pro30PriceInr',
+                         'pro30DailyLimit', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'customLogoBase64', 'chatBackgroundBase64', 'chatBackgroundType',
+                         'chatBackgroundVideoUrl', 'companySupportGmail', 'secondaryAdminEmail',
+                         'globalUnlimitedMode',
+                         'trendingPhoto1', 'trendingPhoto2', 'trendingPhoto3', 'trendingPhoto4',
+                         'trendingTitle1', 'trendingTitle2', 'trendingTitle3', 'trendingTitle4',
+                         'festivalBannerText', 'customSpokenGreeting', 'appThemePreset',
+                         'adsEnabled', 'imageGenEnabled',
+                         'adBannerCode', 'adInterstitialCode', 'razorpayKeyId', 'razorpayMerchantName',
+                         'freeDailyLimit', 'pro7PriceInr', 'pro7DailyLimit',
+                         'pro15PriceInr', 'pro15DailyLimit', 'pro30PriceInr',
+                         'pro30DailyLimit', 'customAnimationsJson',
+                         'trendingAnnouncementText', 'trendingAnnouncementVersion',
+                         'newAnimationBannerText', 'newAnimationVersion', 'updatedAt'
+                       ]) &&
+                       isValidAppGlobalConfig(incoming());
+
+      allow update: if isAdmin() &&
+                       configId == 'global' &&
+                       isValidAppGlobalConfig(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'customLogoBase64', 'chatBackgroundBase64', 'chatBackgroundType',
+                         'chatBackgroundVideoUrl', 'companySupportGmail', 'secondaryAdminEmail',
+                         'globalUnlimitedMode',
+                         'trendingPhoto1', 'trendingPhoto2', 'trendingPhoto3', 'trendingPhoto4',
+                         'trendingTitle1', 'trendingTitle2', 'trendingTitle3', 'trendingTitle4',
+                         'festivalBannerText', 'customSpokenGreeting', 'appThemePreset',
+                         'adsEnabled', 'imageGenEnabled',
+                         'adBannerCode', 'adInterstitialCode', 'razorpayKeyId', 'razorpayMerchantName',
+                         'freeDailyLimit', 'pro7PriceInr', 'pro7DailyLimit',
+                         'pro15PriceInr', 'pro15DailyLimit', 'pro30PriceInr',
+                         'pro30DailyLimit', 'customAnimationsJson',
+                         'trendingAnnouncementText', 'trendingAnnouncementVersion',
+                         'newAnimationBannerText', 'newAnimationVersion', 'updatedAt'
+                       ]);
+
+      allow delete: if false;
+    }
+
+    // 7. Strictly Private Owner Secrets (Readable & Writable ONLY by verified owner Admin)
+    match /adminSecrets/{secretId} {
+      allow get: if isAdmin() && secretId == 'config';
+      allow list: if false;
+
+      allow create: if isAdmin() &&
+                       secretId == 'config' &&
+                       incoming().keys().hasAll([
+                         'chatProvider', 'chatApiKey', 'chatModel', 'chatBaseUrl',
+                         'imageProvider', 'imageApiKey', 'imageModel',
+                         'razorpayKeySecret', 'bankAccountHolder', 'bankName',
+                         'bankAccountNumber', 'bankIfsc', 'businessUpiId', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'chatProvider', 'chatApiKey', 'chatModel', 'chatBaseUrl',
+                         'imageProvider', 'imageApiKey', 'imageModel',
+                         'voiceProvider', 'voiceApiKey', 'voiceModel',
+                         'razorpayKeySecret', 'bankAccountHolder', 'bankName',
+                         'bankAccountNumber', 'bankIfsc', 'businessUpiId',
+                         'externalBridgeEnabled', 'externalBridgeName',
+                         'externalWebhookUrl', 'externalBridgeToken', 'updatedAt'
+                       ]) &&
+                       isValidAdminSecretsConfig(incoming());
+
+      allow update: if isAdmin() &&
+                       secretId == 'config' &&
+                       isValidAdminSecretsConfig(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'chatProvider', 'chatApiKey', 'chatModel', 'chatBaseUrl',
+                         'imageProvider', 'imageApiKey', 'imageModel',
+                         'voiceProvider', 'voiceApiKey', 'voiceModel',
+                         'razorpayKeySecret', 'bankAccountHolder', 'bankName',
+                         'bankAccountNumber', 'bankIfsc', 'businessUpiId',
+                         'externalBridgeEnabled', 'externalBridgeName',
+                         'externalWebhookUrl', 'externalBridgeToken', 'updatedAt'
+                       ]);
+
+      allow delete: if false;
+    }
+  }
+}

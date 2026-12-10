@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- 1. Top Royal Saffron-Gold Crown Flame -->
+    <path android:pathData="M12.0,1.5 C14.0,3.9 14.2,6.6 12.0,8.7 C9.8,6.6 10.0,3.9 12.0,1.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="12.0"
+                android:startY="1.5"
+                android:endX="12.0"
+                android:endY="8.7">
+                <item android:offset="0" android:color="#FFFDE047" />
+                <item android:offset="0.55" android:color="#FFF97316" />
+                <item android:offset="1" android:color="#FFEA580C" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 2. Upper-Left Razor-Sharp Swept Falcon Wing -->
+    <path android:pathData="M9.6,8.8 C6.8,6.0 3.8,4.3 1.2,4.2 C2.8,6.7 5.2,8.5 8.5,10.2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="1.2"
+                android:startY="4.2"
+                android:endX="9.6"
+                android:endY="10.2">
+                <item android:offset="0" android:color="#FF67E8F9" />
+                <item android:offset="0.55" android:color="#FF06B6D4" />
+                <item android:offset="1" android:color="#FF0284C7" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 3. Upper-Right Razor-Sharp Swept Falcon Wing -->
+    <path android:pathData="M14.4,8.8 C17.2,6.0 20.2,4.3 22.8,4.2 C21.2,6.7 18.8,8.5 15.5,10.2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="22.8"
+                android:startY="4.2"
+                android:endX="14.4"
+                android:endY="10.2">
+                <item android:offset="0" android:color="#FFE9D5FF" />
+                <item android:offset="0.55" android:color="#FFA855F7" />
+                <item android:offset="1" android:color="#FF6366F1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 4. Lower-Left Main Sovereign Wing -->
+    <path android:pathData="M8.3,11.0 C5.6,10.4 3.4,10.7 2.2,12.2 C3.8,15.8 6.8,20.2 11.4,22.2 C8.7,19.8 7.5,16.8 7.8,13.6 C7.9,12.4 8.1,11.6 8.3,11.0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="2.2"
+                android:startY="11.0"
+                android:endX="11.4"
+                android:endY="22.2">
+                <item android:offset="0" android:color="#FF22D3EE" />
+                <item android:offset="0.55" android:color="#FF0284C7" />
+                <item android:offset="1" android:color="#FF1D4ED8" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 5. Lower-Right Main Sovereign Wing -->
+    <path android:pathData="M15.7,11.0 C18.4,10.4 20.6,10.7 21.8,12.2 C20.2,15.8 17.2,20.2 12.6,22.2 C15.3,19.8 16.5,16.8 16.2,13.6 C16.1,12.4 15.9,11.6 15.7,11.0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="21.8"
+                android:startY="11.0"
+                android:endX="12.6"
+                android:endY="22.2">
+                <item android:offset="0" android:color="#FFC084FC" />
+                <item android:offset="0.55" android:color="#FF7C3AED" />
+                <item android:offset="1" android:color="#FF4338CA" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 6. Luminous Outer Core Halo Ring -->
+    <path
+        android:pathData="M12.0,10.95 A3.35,3.35 0 1,0 12.0,17.65 A3.35,3.35 0 1,0 12.0,10.95 Z"
+        android:strokeWidth="0.45"
+        android:strokeColor="#8038BDF8"
+        android:fillColor="#00000000" />
+
+    <!-- 7. Central Floating Luminous Quantum Core Orb -->
+    <path android:pathData="M12.0,11.75 A2.55,2.55 0 1,0 12.0,16.85 A2.55,2.55 0 1,0 12.0,11.75 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="11.3"
+                android:centerY="13.5"
+                android:gradientRadius="3.2">
+                <item android:offset="0" android:color="#FFFFFFFF" />
+                <item android:offset="0.55" android:color="#FF38BDF8" />
+                <item android:offset="1" android:color="#FF2563EB" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>
