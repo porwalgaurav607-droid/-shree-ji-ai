@@ -196,26 +196,6 @@ object ImageUtils {
         }
     }
 
-    suspend fun createShareableImageUri(context: Context, bitmap: Bitmap): Uri? =
-        withContext(Dispatchers.IO) {
-            try {
-                val dir = java.io.File(context.cacheDir, "shared_images").apply { mkdirs() }
-                // Keep cache clean by removing older temporary share files
-                dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(8)?.forEach { it.delete() }
-                val file = java.io.File(dir, "shreeji_share_${System.currentTimeMillis()}.jpg")
-                java.io.FileOutputStream(file).use { out ->
-                    bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
-                }
-                androidx.core.content.FileProvider.getUriForFile(
-                    context,
-                    "${context.packageName}.fileprovider",
-                    file
-                )
-            } catch (_: Exception) {
-                null
-            }
-        }
-
     fun applyAppWatermark(
         source: Bitmap,
         customLogoBitmap: Bitmap? = null,

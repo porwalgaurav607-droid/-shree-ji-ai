@@ -62,9 +62,14 @@ data class LocalizedUiStrings(
     val chatHistory: String
 )
 
-fun getLocalizedStrings(langCode: String, userName: String? = null): LocalizedUiStrings {
+fun getLocalizedStrings(
+    langCode: String,
+    userName: String? = null,
+    appBrandName: String = ""
+): LocalizedUiStrings {
     val hasName = !userName.isNullOrBlank() && userName != "Friend" && userName != "Guest"
-    return when (langCode) {
+    val customBrand = appBrandName.trim().takeIf { it.isNotBlank() }
+    val base = when (langCode) {
         "hi" -> LocalizedUiStrings(
             welcomeTitle = if (hasName) "नमस्ते $userName! श्री जी एआई में आपका स्वागत है" else "नमस्ते! श्री जी एआई में आपका स्वागत है",
             welcomeSubtitle = "कुछ भी पूछें, बिज़नेस आइडिया सोचें, पढ़ाई के नोट्स बनाएं या ऊपर ⋮ मेनू से मोड बदलें।",
@@ -220,11 +225,26 @@ fun getLocalizedStrings(langCode: String, userName: String? = null): LocalizedUi
             chatHistory = "Chat History"
         )
     }
+    return if (customBrand == null) {
+        base
+    } else {
+        base.copy(
+            welcomeTitle = base.welcomeTitle.replace("Shree Ji AI", customBrand).replace("श्री जी एआई", customBrand),
+            spokenLaunchGreeting = base.spokenLaunchGreeting.replace("Shree Ji AI", customBrand).replace("श्री जी एआई", customBrand),
+            messageHint = base.messageHint.replace("Shree Ji AI", customBrand).replace("श्री जी एआई", customBrand)
+        )
+    }
 }
 
-fun getQuickModeSpokenGreeting(langCode: String, modeTitle: String, userName: String?): String {
+fun getQuickModeSpokenGreeting(
+    langCode: String,
+    modeTitle: String,
+    userName: String?,
+    appBrandName: String = ""
+): String {
     val name = userName?.takeIf { it.isNotBlank() && it != "Friend" && it != "Guest" }
-    return when (langCode) {
+    val customBrand = appBrandName.trim().takeIf { it.isNotBlank() }
+    val raw = when (langCode) {
         "hi" -> if (name != null) "नमस्ते $name, श्री जी एआई के $modeTitle में आपका स्वागत है।"
         else "नमस्ते, श्री जी एआई के $modeTitle में आपका स्वागत है।"
         "hinglish" -> if (name != null) "Namaste $name, Shree Ji AI ke $modeTitle mein aapka swagat hai."
@@ -247,5 +267,10 @@ fun getQuickModeSpokenGreeting(langCode: String, modeTitle: String, userName: St
         else "مرحباً، أهلاً بك في $modeTitle على شري جي إيه آي."
         else -> if (name != null) "Hello $name, welcome to $modeTitle in Shree Ji AI. How can I help you?"
         else "Welcome to $modeTitle in Shree Ji AI. Please sign in to continue."
+    }
+    return if (customBrand == null) {
+        raw
+    } else {
+        raw.replace("Shree Ji AI", customBrand).replace("श्री जी एआई", customBrand)
     }
 }

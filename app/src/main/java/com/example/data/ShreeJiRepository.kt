@@ -148,6 +148,27 @@ class ShreeJiRepository(
         )
     }
 
+    suspend fun updateUserDisplayName(displayName: String): Result<Unit> {
+        var docPath = "users/${auth.currentUser?.uid ?: "unauth"}"
+        return try {
+            val uid = requireUserId()
+            docPath = "users/$uid"
+            val clean = displayName.trim().take(115)
+            db.collection("users").document(uid).update(
+                mapOf(
+                    "displayName" to clean,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, docPath)
+            Result.failure(e)
+        }
+    }
+
     fun observeGlobalConfig(): Flow<AppGlobalConfig> = flow {
         val path = "appConfig/global"
         emitAll(
@@ -686,6 +707,7 @@ class ShreeJiRepository(
                 "trendingTitle4" to config.trendingTitle4.trim().take(115),
                 "festivalBannerText" to config.festivalBannerText.trim().take(490),
                 "customSpokenGreeting" to config.customSpokenGreeting.trim().take(490),
+                "customAppNickname" to config.customAppNickname.trim().take(60),
                 "appThemePreset" to safePreset,
                 "adsEnabled" to config.adsEnabled,
                 "imageGenEnabled" to config.imageGenEnabled,
@@ -741,10 +763,6 @@ class ShreeJiRepository(
                 "bankAccountNumber" to secrets.bankAccountNumber.trim().take(55),
                 "bankIfsc" to secrets.bankIfsc.trim().uppercase().take(28),
                 "businessUpiId" to secrets.businessUpiId.trim().take(115),
-                "externalBridgeEnabled" to secrets.externalBridgeEnabled,
-                "externalBridgeName" to secrets.externalBridgeName.trim().take(115),
-                "externalWebhookUrl" to secrets.externalWebhookUrl.trim().take(490),
-                "externalBridgeToken" to secrets.externalBridgeToken.trim().take(240),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
             db.collection("adminSecrets").document("config").set(payload).await()

@@ -267,6 +267,7 @@ test("Strictly Private Admin Panel: only verified owner Gmail accesses adminSecr
   );
   await assertSucceeds(
     realAdmin.collection("appConfig").doc("global").update({
+      customAppNickname: "Ankush AI",
       chatBackgroundType: "animated_agg_inferno",
       trendingAnnouncementText: "Nayi Trending Photo Live!",
       trendingAnnouncementVersion: 1,
@@ -279,10 +280,6 @@ test("Strictly Private Admin Panel: only verified owner Gmail accesses adminSecr
     realAdmin.collection("adminSecrets").doc("config").update({
       chatProvider: "custom_assistant",
       chatBaseUrl: "https://my-custom-ai.example.com/chat",
-      externalBridgeEnabled: true,
-      externalBridgeName: "My Video App & Assistant",
-      externalWebhookUrl: "https://example.com/shreejiai-hook",
-      externalBridgeToken: "sjai_test_token_123456",
       updatedAt: new Date(Date.now() - 100),
     })
   );

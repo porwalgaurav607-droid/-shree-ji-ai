@@ -36,7 +36,6 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Landscape
 import androidx.compose.material.icons.outlined.LocalFireDepartment
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -184,13 +183,8 @@ fun ImageGenScreen(
     todayDate: String,
     onGenerateImage: (prompt: String, aspectRatio: String, sourcePhotoUri: Uri?, sourceImageBase64: String?, backgroundPhotoUri: Uri?) -> Unit,
     onSaveToDevice: (GeneratedImageRecord) -> Unit,
-    onShareToExternalApp: (GeneratedImageRecord) -> Unit = {},
     onDeleteImage: (String) -> Unit,
     onOpenPlans: () -> Unit,
-    prefillPrompt: String? = null,
-    onConsumePrefillPrompt: () -> Unit = {},
-    prefillPhotoUri: Uri? = null,
-    onConsumePrefillPhotoUri: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -203,21 +197,6 @@ fun ImageGenScreen(
     var selectedBgPreview by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var showStudioColors by rememberSaveable { mutableStateOf(false) }
     var previewTrendingSlot by remember { mutableStateOf<TrendingPhotoSlot?>(null) }
-
-    LaunchedEffect(prefillPrompt) {
-        if (!prefillPrompt.isNullOrBlank()) {
-            promptText = prefillPrompt
-            onConsumePrefillPrompt()
-        }
-    }
-
-    LaunchedEffect(prefillPhotoUri) {
-        if (prefillPhotoUri != null) {
-            selectedPhotoUri = prefillPhotoUri
-            selectedGalleryBase64 = null
-            onConsumePrefillPhotoUri()
-        }
-    }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -781,9 +760,6 @@ fun ImageGenScreen(
                                     }
                                 ) {
                                     Icon(Icons.Outlined.AutoFixHigh, contentDescription = "Edit This Image")
-                                }
-                                IconButton(onClick = { onShareToExternalApp(record) }) {
-                                    Icon(Icons.Outlined.Share, contentDescription = "Send to Video / External App")
                                 }
                                 IconButton(onClick = { onSaveToDevice(record) }) {
                                     Icon(Icons.Outlined.Download, contentDescription = "Save to Gallery")

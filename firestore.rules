@@ -146,6 +146,7 @@ service cloud.firestore {
              data.trendingTitle4 is string && data.trendingTitle4.size() <= 120 &&
              data.festivalBannerText is string && data.festivalBannerText.size() <= 500 &&
              data.customSpokenGreeting is string && data.customSpokenGreeting.size() <= 500 &&
+             (!('customAppNickname' in data) || (data.customAppNickname is string && data.customAppNickname.size() <= 80)) &&
              isValidAppThemePreset(data.appThemePreset) &&
              data.adsEnabled is bool &&
              data.imageGenEnabled is bool &&
@@ -185,10 +186,6 @@ service cloud.firestore {
              (!('bankAccountNumber' in data) || (data.bankAccountNumber is string && data.bankAccountNumber.size() <= 60)) &&
              (!('bankIfsc' in data) || (data.bankIfsc is string && data.bankIfsc.size() <= 30)) &&
              (!('businessUpiId' in data) || (data.businessUpiId is string && data.businessUpiId.size() <= 120)) &&
-             (!('externalBridgeEnabled' in data) || data.externalBridgeEnabled is bool) &&
-             (!('externalBridgeName' in data) || (data.externalBridgeName is string && data.externalBridgeName.size() <= 120)) &&
-             (!('externalWebhookUrl' in data) || (data.externalWebhookUrl is string && data.externalWebhookUrl.size() <= 500)) &&
-             (!('externalBridgeToken' in data) || (data.externalBridgeToken is string && data.externalBridgeToken.size() <= 250)) &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
@@ -359,7 +356,7 @@ service cloud.firestore {
                          'globalUnlimitedMode',
                          'trendingPhoto1', 'trendingPhoto2', 'trendingPhoto3', 'trendingPhoto4',
                          'trendingTitle1', 'trendingTitle2', 'trendingTitle3', 'trendingTitle4',
-                         'festivalBannerText', 'customSpokenGreeting', 'appThemePreset',
+                         'festivalBannerText', 'customSpokenGreeting', 'customAppNickname', 'appThemePreset',
                          'adsEnabled', 'imageGenEnabled',
                          'adBannerCode', 'adInterstitialCode', 'razorpayKeyId', 'razorpayMerchantName',
                          'freeDailyLimit', 'pro7PriceInr', 'pro7DailyLimit',
@@ -379,7 +376,7 @@ service cloud.firestore {
                          'globalUnlimitedMode',
                          'trendingPhoto1', 'trendingPhoto2', 'trendingPhoto3', 'trendingPhoto4',
                          'trendingTitle1', 'trendingTitle2', 'trendingTitle3', 'trendingTitle4',
-                         'festivalBannerText', 'customSpokenGreeting', 'appThemePreset',
+                         'festivalBannerText', 'customSpokenGreeting', 'customAppNickname', 'appThemePreset',
                          'adsEnabled', 'imageGenEnabled',
                          'adBannerCode', 'adInterstitialCode', 'razorpayKeyId', 'razorpayMerchantName',
                          'freeDailyLimit', 'pro7PriceInr', 'pro7DailyLimit',
@@ -410,9 +407,7 @@ service cloud.firestore {
                          'imageProvider', 'imageApiKey', 'imageModel',
                          'voiceProvider', 'voiceApiKey', 'voiceModel',
                          'razorpayKeySecret', 'bankAccountHolder', 'bankName',
-                         'bankAccountNumber', 'bankIfsc', 'businessUpiId',
-                         'externalBridgeEnabled', 'externalBridgeName',
-                         'externalWebhookUrl', 'externalBridgeToken', 'updatedAt'
+                         'bankAccountNumber', 'bankIfsc', 'businessUpiId', 'updatedAt'
                        ]) &&
                        isValidAdminSecretsConfig(incoming());
 
@@ -424,9 +419,7 @@ service cloud.firestore {
                          'imageProvider', 'imageApiKey', 'imageModel',
                          'voiceProvider', 'voiceApiKey', 'voiceModel',
                          'razorpayKeySecret', 'bankAccountHolder', 'bankName',
-                         'bankAccountNumber', 'bankIfsc', 'businessUpiId',
-                         'externalBridgeEnabled', 'externalBridgeName',
-                         'externalWebhookUrl', 'externalBridgeToken', 'updatedAt'
+                         'bankAccountNumber', 'bankIfsc', 'businessUpiId', 'updatedAt'
                        ]);
 
       allow delete: if false;

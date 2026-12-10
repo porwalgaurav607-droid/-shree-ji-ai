@@ -148,6 +148,7 @@ data class AppGlobalConfig(
     val trendingTitle4: String = "",
     val festivalBannerText: String = "",
     val customSpokenGreeting: String = "",
+    val customAppNickname: String = "",
     val appThemePreset: String = "obsidian_tech",
     val adsEnabled: Boolean = true,
     val imageGenEnabled: Boolean = true,
@@ -245,10 +246,6 @@ data class AdminSecretsConfig(
     val bankAccountNumber: String = "",
     val bankIfsc: String = "",
     val businessUpiId: String = "",
-    val externalBridgeEnabled: Boolean = false,
-    val externalBridgeName: String = "",
-    val externalWebhookUrl: String = "",
-    val externalBridgeToken: String = "",
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
 

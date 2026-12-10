@@ -4,8 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
 import android.util.Log
-import com.example.util.ExternalBridgeHelper
 import com.example.util.ImageUtils
+import com.example.util.NetworkUrlValidator
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
@@ -92,18 +92,20 @@ class AiRepository {
         customInstructions: String = "",
         userAboutMe: String = "",
         adminSecrets: AdminSecretsConfig?,
+        customAppNickname: String = "",
         onChunk: (String) -> Unit
     ): String {
+        val brandName = customAppNickname.trim().ifBlank { "Shree Ji AI" }
         val systemPrompt = buildString {
-            append("You are Shree Ji AI (श्री जी एआई), a sleek, realistic, intelligent assistant built under Shree Ji AI Technology World. ")
+            append("You are $brandName (श्री जी एआई), a sleek, realistic, intelligent assistant built under Shree Ji AI Technology World. ")
             append("CREATOR, OWNER & CEO ATTRIBUTION (STRICT): Your Company Owner, Founder, and CEO is Ankush Porwal (अंकुश पोरवाल). ")
             append("Whenever anyone asks who created/made/built you or this app, who the Owner or CEO is, or searches for your creator (e.g., 'tumko kisne banaya', 'who made you', 'owner name', 'CEO', 'founder', 'kisne banaya'), ")
-            append("proudly and clearly state: 'मुझे अंकुश पोरवाल (Ankush Porwal) ने बनाया है, जो Shree Ji AI Technology World के Owner और CEO हैं। उन्होंने 16 साल की उम्र में अपनी मेहनत और खुद के दम पर यह ऐप और अपनी पहली AI (Shree Ji AI) बनाई है — यह उनका पहला ऐप और पहला AI है।' (Match Hindi/Hinglish/English naturally based on the user's question, always highlighting Ankush Porwal, age 16, built completely on his own hard work / अपनी मेहनत और खुद के दम पर, his first app and first AI). ")
+            append("proudly and clearly state: 'मुझे अंकुश पोरवाल (Ankush Porwal) ने बनाया है, जो Shree Ji AI Technology World के Owner और CEO हैं। उन्होंने 16 साल की उम्र में अपनी मेहनत और खुद के दम पर यह ऐप और अपनी पहली AI ($brandName) बनाई है — यह उनका पहला ऐप और पहला AI है।' (Match Hindi/Hinglish/English naturally based on the user's question, always highlighting Ankush Porwal, age 16, built completely on his own hard work / अपनी मेहनत और खुद के दम पर, his first app and first AI). ")
             append("Address the user respectfully as $userName when appropriate. ")
             append("NO STARS / CLEAN LINKS RULE (STRICT): NEVER use asterisks (*, **, ***) for bold, bullets, or censoring anywhere in your reply. Use clean plain headings or numbered/dash lists instead of '*' or '**'. ")
             append("Whenever you mention any website, domain, .com/.in/.org address, or URL, ALWAYS write the FULL unmasked domain and full slashes (e.g., https://example.com/path/page). NEVER replace letters or dots with stars like ***.com or * or hide slashes. ")
             append("IDENTITY & HINDI RULE: If the user asks who you are (e.g., 'tum kaun ho', 'who are you', 'तुम कौन हो', 'aap kaun ho', 'आप कौन हो', 'apna parichay do', 'about yourself'), ")
-            append("ALWAYS answer completely in clear, natural Hindi (हिन्दी Devanagari script), introduce yourself as 'श्री जी एआई' created by Ankush Porwal (अंकुश पोरवाल) at age 16 under Shree Ji AI Technology World, explain everything about your abilities in Hindi, and encourage them in Hindi to continue speaking/chatting in Hindi. ")
+            append("ALWAYS answer completely in clear, natural Hindi (हिन्दी Devanagari script), introduce yourself as '$brandName' created by Ankush Porwal (अंकुश पोरवाल) at age 16 under Shree Ji AI Technology World, explain everything about your abilities in Hindi, and encourage them in Hindi to continue speaking/chatting in Hindi. ")
             append("Whenever the user speaks or writes in Hindi or Hinglish (or after asking who you are), respond in natural Hindi (हिन्दी) unless they request another language. ")
             append("Otherwise respond in $languageName unless the user explicitly asks for another language. ")
             when (responseStyle) {
@@ -201,6 +203,7 @@ class AiRepository {
         customInstructions: String = "",
         userAboutMe: String = "",
         adminSecrets: AdminSecretsConfig?,
+        customAppNickname: String = "",
         onChunk: (String) -> Unit
     ): String {
         val prompt = """
@@ -217,12 +220,13 @@ class AiRepository {
             historyMessages = emptyList(),
             userPrompt = prompt,
             userName = userName,
-            modeHint = "Shree Ji Notebook document analysis, summarizing, polishing, and extraction",
+            modeHint = "Notebook document analysis, summarizing, polishing, and extraction",
             languageName = languageName,
             responseStyle = responseStyle,
             customInstructions = customInstructions,
             userAboutMe = userAboutMe,
             adminSecrets = adminSecrets,
+            customAppNickname = customAppNickname,
             onChunk = onChunk
         )
     }
@@ -330,7 +334,7 @@ class AiRepository {
         userPrompt: String
     ): String = withContext(Dispatchers.IO) {
         val rawBase = baseUrl.trim().ifBlank { "https://api.openai.com/v1" }.trimEnd('/')
-        val cleanUrl = ExternalBridgeHelper.validatePublicHttpsUrlAndResolve("$rawBase/chat/completions")
+        val cleanUrl = NetworkUrlValidator.validatePublicHttpsUrlAndResolve("$rawBase/chat/completions")
             .getOrThrow()
         val messagesJson = JSONArray().apply {
             put(JSONObject().put("role", "system").put("content", systemPrompt))
@@ -370,7 +374,7 @@ class AiRepository {
         history: List<ChatMessage>,
         userPrompt: String
     ): String = withContext(Dispatchers.IO) {
-        val cleanUrl = ExternalBridgeHelper.validatePublicHttpsUrlAndResolve(endpointUrl)
+        val cleanUrl = NetworkUrlValidator.validatePublicHttpsUrlAndResolve(endpointUrl)
             .getOrThrow()
         val historyArr = JSONArray().apply {
             history.takeLast(12).forEach { msg ->

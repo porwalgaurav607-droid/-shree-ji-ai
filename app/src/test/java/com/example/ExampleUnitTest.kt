@@ -13,7 +13,7 @@ import com.example.ui.components.AGGRESSIVE_ANIMATION_IDS
 import com.example.ui.components.AGGRESSIVE_CHAT_ANIMATIONS
 import com.example.ui.components.BUILT_IN_CHAT_ANIMATIONS
 import com.example.util.AdminSecurityHelper
-import com.example.util.ExternalBridgeHelper
+import com.example.util.NetworkUrlValidator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -164,36 +164,35 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun externalBridgeHelper_validatesHttpsAndRejectsUnsafeUrls() {
-        val valid = ExternalBridgeHelper.validateHttpsUrlSyntax("https://example.com/hook")
+    fun networkUrlValidator_validatesHttpsAndRejectsUnsafeUrls() {
+        val valid = NetworkUrlValidator.validateHttpsUrlSyntax("https://example.com/v1/chat")
         assertTrue(valid.isSuccess)
-        assertEquals("https://example.com/hook", valid.getOrNull())
+        assertEquals("https://example.com/v1/chat", valid.getOrNull())
 
-        assertTrue(ExternalBridgeHelper.validateHttpsUrlSyntax("").isFailure)
-        assertTrue(ExternalBridgeHelper.validateHttpsUrlSyntax("http://example.com/hook").isFailure)
-        assertTrue(ExternalBridgeHelper.validateHttpsUrlSyntax("https://localhost/hook").isFailure)
-        assertTrue(ExternalBridgeHelper.validateHttpsUrlSyntax("https://api.myservice.local/hook").isFailure)
-        assertTrue(ExternalBridgeHelper.validateHttpsUrlSyntax("https://127.0.0.1/hook").isFailure)
-        assertTrue(ExternalBridgeHelper.validateHttpsUrlSyntax("https://192.168.1.5/hook").isFailure)
-        assertTrue(ExternalBridgeHelper.validateHttpsUrlSyntax("https://10.0.0.1/hook").isFailure)
-        assertTrue(ExternalBridgeHelper.validateHttpsUrlSyntax("https://169.254.169.254/latest").isFailure)
+        assertTrue(NetworkUrlValidator.validateHttpsUrlSyntax("").isFailure)
+        assertTrue(NetworkUrlValidator.validateHttpsUrlSyntax("http://example.com/hook").isFailure)
+        assertTrue(NetworkUrlValidator.validateHttpsUrlSyntax("https://localhost/hook").isFailure)
+        assertTrue(NetworkUrlValidator.validateHttpsUrlSyntax("https://api.myservice.local/hook").isFailure)
+        assertTrue(NetworkUrlValidator.validateHttpsUrlSyntax("https://127.0.0.1/hook").isFailure)
+        assertTrue(NetworkUrlValidator.validateHttpsUrlSyntax("https://192.168.1.5/hook").isFailure)
+        assertTrue(NetworkUrlValidator.validateHttpsUrlSyntax("https://10.0.0.1/hook").isFailure)
+        assertTrue(NetworkUrlValidator.validateHttpsUrlSyntax("https://169.254.169.254/latest").isFailure)
     }
 
     @Test
-    fun externalBridgeHelper_generatesSecureTokenWithPrefix() {
-        val t1 = ExternalBridgeHelper.generateSecureToken()
-        val t2 = ExternalBridgeHelper.generateSecureToken()
-        assertTrue(t1.startsWith("sjai_"))
-        assertTrue(t1.length >= 30)
-        assertTrue(t1 != t2)
-    }
+    fun customAppNickname_appliesToConfigAndLocalizedStrings() {
+        val cfg = AppGlobalConfig(customAppNickname = "Ankush AI")
+        assertEquals("Ankush AI", cfg.customAppNickname)
 
-    @Test
-    fun adminSecretsConfig_externalBridgeDefaultsAreSafe() {
-        val secrets = AdminSecretsConfig()
-        assertFalse(secrets.externalBridgeEnabled)
-        assertEquals("", secrets.externalBridgeName)
-        assertEquals("", secrets.externalWebhookUrl)
-        assertEquals("", secrets.externalBridgeToken)
+        val en = getLocalizedStrings("en", "Rohan", cfg.customAppNickname)
+        assertTrue(en.welcomeTitle.contains("Ankush AI"))
+        assertTrue(en.messageHint.contains("Ankush AI"))
+
+        val hi = getLocalizedStrings("hi", "Gaurav", cfg.customAppNickname)
+        assertTrue(hi.welcomeTitle.contains("Ankush AI"))
+        assertTrue(hi.messageHint.contains("Ankush AI"))
+
+        val secrets = AdminSecretsConfig(chatProvider = "custom_assistant", chatBaseUrl = "https://my-ai.example.com/chat")
+        assertEquals("custom_assistant", secrets.chatProvider)
     }
 }

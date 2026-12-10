@@ -1,10 +1,8 @@
 package com.example.ui
 
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.util.Log
-import androidx.core.content.IntentCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -36,7 +34,6 @@ import com.example.data.isSecretAdminOpenCommand
 import com.example.data.isVerifiedOwnerAdmin
 import com.example.util.AdminSecurityHelper
 import com.example.util.DeviceVoiceInfo
-import com.example.util.ExternalBridgeHelper
 import com.example.util.ImageUtils
 import com.example.util.TtsManager
 import com.google.firebase.Firebase
@@ -192,15 +189,6 @@ class ShreeJiViewModel(
     private val _showAdminLockDialog = MutableStateFlow(false)
     val showAdminLockDialog: StateFlow<Boolean> = _showAdminLockDialog.asStateFlow()
 
-    private val _pendingChatPrompt = MutableStateFlow<String?>(null)
-    val pendingChatPrompt: StateFlow<String?> = _pendingChatPrompt.asStateFlow()
-
-    private val _pendingImagePrompt = MutableStateFlow<String?>(null)
-    val pendingImagePrompt: StateFlow<String?> = _pendingImagePrompt.asStateFlow()
-
-    private val _pendingEditPhotoUri = MutableStateFlow<Uri?>(null)
-    val pendingEditPhotoUri: StateFlow<Uri?> = _pendingEditPhotoUri.asStateFlow()
-
     private var pendingAfterAuth: (() -> Unit)? = null
     private var launchGreetingSpoken = false
     private val sessionStartMs = System.currentTimeMillis()
@@ -310,7 +298,19 @@ class ShreeJiViewModel(
         }
 
         viewModelScope.launch {
-            appSettings.collect { s ->
+            combine(
+                appSettings,
+                globalConfig.map { it.customAppNickname }.distinctUntilChanged(),
+                authUser,
+                userProfile
+            ) { s, customAppNickname, user, profile ->
+                listOf(s, customAppNickname, user, profile)
+            }.collect { tuple ->
+                val s = tuple[0] as UserAppSettings
+                val customAppNickname = tuple[1] as String
+                val user = tuple[2] as FirebaseUser?
+                val profile = tuple[3] as UserProfile?
+
                 val langOpt = findAppLanguage(s.languageCode)
                 ttsManager.updateVoiceConfig(
                     locale = langOpt.ttsLocale,
@@ -319,9 +319,11 @@ class ShreeJiViewModel(
                     useNaturalAiVoice = s.useNaturalAiVoice,
                     selectedVoiceId = s.selectedVoiceId
                 )
-                val user = authUser.value
-                val name = if (user != null) resolveDisplayName(user, userProfile.value) else null
-                _headerGreeting.value = getLocalizedStrings(s.languageCode, name).welcomeTitle
+                if (user != null && s.userNickname.isBlank() && !profile?.displayName.isNullOrBlank()) {
+                    prefs.setUserNickname(profile.displayName)
+                }
+                val name = if (user != null) resolveDisplayName(user, profile) else null
+                _headerGreeting.value = getLocalizedStrings(s.languageCode, name, customAppNickname).welcomeTitle
             }
         }
 
@@ -359,11 +361,19 @@ class ShreeJiViewModel(
                     if (_selectedTab.value == MainTab.ADMIN) {
                         _selectedTab.value = MainTab.CHAT
                     }
-                    _headerGreeting.value = getLocalizedStrings(appSettings.value.languageCode, null).welcomeTitle
+                    _headerGreeting.value = getLocalizedStrings(
+                        appSettings.value.languageCode,
+                        null,
+                        globalConfig.value.customAppNickname
+                    ).welcomeTitle
                 } else {
                     repository.ensureUserProfileAndNormalize(user)
                     val name = resolveDisplayName(user, userProfile.value)
-                    val strings = getLocalizedStrings(appSettings.value.languageCode, name)
+                    val strings = getLocalizedStrings(
+                        appSettings.value.languageCode,
+                        name,
+                        globalConfig.value.customAppNickname
+                    )
                     _headerGreeting.value = strings.welcomeTitle
                     if (lastUid != user.uid) {
                         lastUid = user.uid
@@ -438,7 +448,11 @@ class ShreeJiViewModel(
             delay(250L)
             val user = authUser.value
             val name = resolveDisplayName(user, userProfile.value)
-            val strings = getLocalizedStrings(savedSettings.languageCode, name.takeIf { it != "Friend" })
+            val strings = getLocalizedStrings(
+                savedSettings.languageCode,
+                name.takeIf { it != "Friend" },
+                cfg.customAppNickname
+            )
             _headerGreeting.value = strings.welcomeTitle
             val spoken = buildEffectiveSpokenGreeting(savedSettings.languageCode, name.takeIf { it != "Friend" }, cfg)
             ttsManager.speak(spoken, savedSettings.isVoiceEnabled)
@@ -459,7 +473,7 @@ class ShreeJiViewModel(
                 custom.replace("{name}", "").replace(Regex("\\s{2,}"), " ").trim().trimEnd(',', ' ')
             }
         }
-        return getLocalizedStrings(langCode, userName).spokenLaunchGreeting
+        return getLocalizedStrings(langCode, userName, cfg.customAppNickname).spokenLaunchGreeting
     }
 
     private fun resolveDisplayName(user: FirebaseUser?, profile: UserProfile?): String {
@@ -725,7 +739,7 @@ class ShreeJiViewModel(
             if (s.isVoiceEnabled) {
                 val user = authUser.value
                 val name = if (user != null) resolveDisplayName(user, userProfile.value) else null
-                val strings = getLocalizedStrings(s.languageCode, name)
+                val strings = getLocalizedStrings(s.languageCode, name, globalConfig.value.customAppNickname)
                 ttsManager.speak(strings.spokenLaunchGreeting, true)
             }
         }
@@ -742,7 +756,7 @@ class ShreeJiViewModel(
             if (preview) {
                 val user = authUser.value
                 val name = if (user != null) resolveDisplayName(user, userProfile.value) else null
-                val strings = getLocalizedStrings(s.languageCode, name)
+                val strings = getLocalizedStrings(s.languageCode, name, globalConfig.value.customAppNickname)
                 ttsManager.speak(strings.spokenLaunchGreeting, true)
             }
             val label = NATURAL_AI_VOICES.firstOrNull { it.id == voiceId }?.voiceName
@@ -770,7 +784,7 @@ class ShreeJiViewModel(
             )
             val user = authUser.value
             val name = if (user != null) resolveDisplayName(user, userProfile.value) else null
-            val strings = getLocalizedStrings(code, name)
+            val strings = getLocalizedStrings(code, name, globalConfig.value.customAppNickname)
             _headerGreeting.value = strings.welcomeTitle
             ttsManager.speak(strings.spokenLaunchGreeting, s.isVoiceEnabled)
             _statusBanner.value = "Language set to ${langOpt.nativeName}"
@@ -796,14 +810,26 @@ class ShreeJiViewModel(
         useMemoryContext: Boolean
     ) {
         viewModelScope.launch {
-            prefs.setUserNickname(nickname)
+            val cleanNickname = nickname.trim()
+            prefs.setUserNickname(cleanNickname)
             prefs.setUserAboutMe(aboutMe)
             prefs.setCustomInstructions(instructions)
             prefs.setUseMemoryContext(useMemoryContext)
-            val effectiveName = nickname.trim().takeIf { it.isNotBlank() }
+            if (authUser.value != null && cleanNickname.isNotBlank()) {
+                repository.updateUserDisplayName(cleanNickname)
+            }
+            val effectiveName = cleanNickname.takeIf { it.isNotBlank() }
                 ?: if (authUser.value != null) resolveDisplayName(authUser.value, userProfile.value) else null
-            _headerGreeting.value = getLocalizedStrings(appSettings.value.languageCode, effectiveName).welcomeTitle
-            _statusBanner.value = "Personalization & memory settings saved"
+            _headerGreeting.value = getLocalizedStrings(
+                appSettings.value.languageCode,
+                effectiveName,
+                globalConfig.value.customAppNickname
+            ).welcomeTitle
+            _statusBanner.value = if (authUser.value != null && cleanNickname.isNotBlank()) {
+                "Nickname & personalization permanently saved to your account!"
+            } else {
+                "Personalization & memory settings saved"
+            }
         }
     }
 
@@ -982,14 +1008,15 @@ class ShreeJiViewModel(
     fun selectQuickModePreset(preset: QuickModePreset) {
         val user = Firebase.auth.currentUser
         val langCode = appSettings.value.languageCode
+        val customAppNickname = globalConfig.value.customAppNickname
         if (user == null) {
-            val spoken = getQuickModeSpokenGreeting(langCode, preset.title, null)
+            val spoken = getQuickModeSpokenGreeting(langCode, preset.title, null, customAppNickname)
             ttsManager.speak(spoken, isVoiceEnabled.value)
             requireAuth { selectQuickModePreset(preset) }
             return
         }
         val name = resolveDisplayName(user, userProfile.value)
-        val spoken = getQuickModeSpokenGreeting(langCode, preset.title, name)
+        val spoken = getQuickModeSpokenGreeting(langCode, preset.title, name, customAppNickname)
         _headerGreeting.value = "${preset.title} • $name"
         ttsManager.speak(spoken, isVoiceEnabled.value)
         _selectedTab.value = MainTab.CHAT
@@ -1105,6 +1132,7 @@ class ShreeJiViewModel(
                         customInstructions = settingsSnapshot.customInstructions,
                         userAboutMe = settingsSnapshot.userAboutMe,
                         adminSecrets = null,
+                        customAppNickname = globalConfig.value.customAppNickname,
                         onChunk = { partial -> _streamingReply.value = partial }
                     )
                     val botMsg = ChatMessage(
@@ -1162,6 +1190,7 @@ class ShreeJiViewModel(
                         customInstructions = settingsSnapshot.customInstructions,
                         userAboutMe = settingsSnapshot.userAboutMe,
                         adminSecrets = if (isAdmin.value) adminSecrets.value else null,
+                        customAppNickname = globalConfig.value.customAppNickname,
                         onChunk = { partial -> _streamingReply.value = partial }
                     )
                     val botMsg = ChatMessage(id = "a_${System.currentTimeMillis()}", userId = user.uid, role = "assistant", content = reply)
@@ -1201,6 +1230,7 @@ class ShreeJiViewModel(
                     customInstructions = settingsSnapshot.customInstructions,
                     userAboutMe = settingsSnapshot.userAboutMe,
                     adminSecrets = if (isAdmin.value) adminSecrets.value else null,
+                    customAppNickname = globalConfig.value.customAppNickname,
                     onChunk = { partial -> _streamingReply.value = partial }
                 )
 
@@ -1313,6 +1343,7 @@ class ShreeJiViewModel(
                     customInstructions = settingsSnapshot.customInstructions,
                     userAboutMe = settingsSnapshot.userAboutMe,
                     adminSecrets = if (isAdmin.value) adminSecrets.value else null,
+                    customAppNickname = globalConfig.value.customAppNickname,
                     onChunk = { partial -> _notebookAiOutput.value = partial }
                 )
                 _notebookAiOutput.value = result
@@ -1405,7 +1436,7 @@ class ShreeJiViewModel(
                 val watermarkedBitmap = ImageUtils.applyAppWatermark(
                     source = rawBitmap,
                     customLogoBitmap = customLogoBmp,
-                    label = "Shree Ji AI"
+                    label = cfg.customAppNickname.trim().ifBlank { "Shree Ji AI" }
                 )
                 val b64 = ImageUtils.bitmapToCompressedBase64(watermarkedBitmap)
                 val savedLabel = if (isEdit) "Edited: $cleanPrompt" else cleanPrompt
@@ -1458,32 +1489,6 @@ class ShreeJiViewModel(
             }
             val saved = ImageUtils.saveBitmapToGallery(context, bmp, record.prompt)
             _statusBanner.value = if (saved) "Saved to Pictures/ShreeJiAI" else "Failed to save image to gallery"
-        }
-    }
-
-    fun shareImageToExternalApp(context: Context, record: GeneratedImageRecord) {
-        viewModelScope.launch {
-            val bmp = ImageUtils.decodeBase64ToBitmap(record.imageBase64)
-            if (bmp == null) {
-                _statusBanner.value = "Could not decode image."
-                return@launch
-            }
-            val uri = ImageUtils.createShareableImageUri(context, bmp)
-            if (uri == null) {
-                _statusBanner.value = "Could not prepare image for sharing."
-                return@launch
-            }
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "image/jpeg"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_TEXT, record.prompt)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            try {
-                context.startActivity(Intent.createChooser(intent, "Send Photo to Video App / Any App"))
-            } catch (_: Exception) {
-                _statusBanner.value = "No app found to receive this photo."
-            }
         }
     }
 
@@ -1841,102 +1846,6 @@ class ShreeJiViewModel(
 
     fun closeUserHistoryInspector() {
         _inspectedUserHistory.value = null
-    }
-
-    // ---------------- EXTERNAL APP & ASSISTANT CONNECTOR ----------------
-
-    fun consumePendingChatPrompt() {
-        _pendingChatPrompt.value = null
-    }
-
-    fun consumePendingImagePrompt() {
-        _pendingImagePrompt.value = null
-    }
-
-    fun consumePendingEditPhotoUri() {
-        _pendingEditPhotoUri.value = null
-    }
-
-    fun handleIncomingIntent(intent: Intent?) {
-        if (intent == null) return
-        val action = intent.action ?: return
-        if (action == Intent.ACTION_VIEW) {
-            val uri = intent.data ?: return
-            if (!uri.scheme.equals("shreejiai", ignoreCase = true)) return
-            val host = uri.host?.lowercase().orEmpty()
-            val prompt = uri.getQueryParameter("prompt")?.trim()?.take(800).orEmpty()
-            val title = uri.getQueryParameter("title")?.trim()?.take(200).orEmpty()
-            val autoSend = uri.getQueryParameter("autosend") == "true"
-
-            when (host) {
-                "image", "edit", "photo" -> {
-                    _selectedTab.value = MainTab.IMAGES
-                    if (prompt.isNotBlank()) {
-                        _pendingImagePrompt.value = prompt
-                        _statusBanner.value = "Connected App loaded photo prompt!"
-                    }
-                }
-                "tasks", "task" -> {
-                    _selectedTab.value = MainTab.TASKS
-                    val taskText = title.ifBlank { prompt }
-                    if (taskText.isNotBlank()) {
-                        addTask(taskText, "Normal")
-                    }
-                }
-                "notebook", "note" -> {
-                    _selectedTab.value = MainTab.NOTEBOOK
-                }
-                else -> {
-                    _selectedTab.value = MainTab.CHAT
-                    if (prompt.isNotBlank()) {
-                        if (autoSend && Firebase.auth.currentUser != null) {
-                            sendChatMessage(prompt)
-                        } else {
-                            _pendingChatPrompt.value = prompt
-                        }
-                    }
-                }
-            }
-        } else if (action == Intent.ACTION_SEND) {
-            val mime = intent.type.orEmpty()
-            if (mime.startsWith("image/")) {
-                val streamUri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
-                if (streamUri != null) {
-                    _pendingEditPhotoUri.value = streamUri
-                    _selectedTab.value = MainTab.IMAGES
-                    _statusBanner.value = "Photo received from external app! Write anything to edit or change background."
-                }
-            } else if (mime == "text/plain") {
-                val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()?.take(800).orEmpty()
-                if (sharedText.isNotBlank()) {
-                    _selectedTab.value = MainTab.CHAT
-                    _pendingChatPrompt.value = sharedText
-                }
-            }
-        }
-    }
-
-    fun testExternalBridgeConnection(secrets: AdminSecretsConfig) {
-        if (!isAdmin.value) return
-        viewModelScope.launch {
-            _statusBanner.value = "Testing connection to ${secrets.externalBridgeName.ifBlank { "External App / Assistant" }}..."
-            val payload = org.json.JSONObject()
-                .put("message", "Hello from Shree Ji AI! App Connector Bridge is active.")
-                .put("deepLinkChat", "shreejiai://chat?prompt=Hello")
-                .put("deepLinkImage", "shreejiai://image?prompt=Helicopter+behind+me")
-            val result = ExternalBridgeHelper.sendBridgeEvent(
-                webhookUrl = secrets.externalWebhookUrl,
-                authToken = secrets.externalBridgeToken,
-                targetAppName = secrets.externalBridgeName,
-                eventType = "shreejiai_test_ping",
-                data = payload
-            )
-            result.onSuccess { msg ->
-                _statusBanner.value = msg
-            }.onFailure { err ->
-                _statusBanner.value = err.localizedMessage ?: "External connection test failed."
-            }
-        }
     }
 
     fun testAdminChatAi(secrets: AdminSecretsConfig) {

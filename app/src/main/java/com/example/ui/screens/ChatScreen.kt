@@ -36,7 +36,6 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -114,21 +113,11 @@ fun ChatScreen(
     onOpenDrawer: () -> Unit,
     onSwitchToTasks: () -> Unit = {},
     onSwitchToImages: () -> Unit = {},
-    prefillPrompt: String? = null,
-    onConsumePrefillPrompt: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
     var inputText by rememberSaveable { mutableStateOf("") }
     var showAnimationMenu by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
-
-    LaunchedEffect(prefillPrompt) {
-        if (!prefillPrompt.isNullOrBlank()) {
-            inputText = prefillPrompt
-            onConsumePrefillPrompt()
-        }
-    }
 
     val speechLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -338,17 +327,6 @@ fun ChatScreen(
                             compactDensity = compactDensity,
                             onSpeakClick = if (msg.role == "assistant") {
                                 { onSpeakMessage(msg.content) }
-                            } else null,
-                            onShareClick = if (msg.role == "assistant") {
-                                {
-                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(Intent.EXTRA_TEXT, msg.content)
-                                    }
-                                    runCatching {
-                                        context.startActivity(Intent.createChooser(shareIntent, "Send Reply to App"))
-                                    }
-                                }
                             } else null
                         )
                     }
@@ -565,8 +543,7 @@ private fun MessageBubble(
     fontScale: Float = 1.0f,
     compactDensity: Boolean = false,
     isStreaming: Boolean = false,
-    onSpeakClick: (() -> Unit)? = null,
-    onShareClick: (() -> Unit)? = null
+    onSpeakClick: (() -> Unit)? = null
 ) {
     val isUser = role == "user"
     val baseStyle = MaterialTheme.typography.bodyLarge
@@ -613,7 +590,7 @@ private fun MessageBubble(
                         color = textColor
                     )
                 }
-                if (!isUser && !isStreaming && (onSpeakClick != null || onShareClick != null)) {
+                if (!isUser && !isStreaming && onSpeakClick != null) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -621,31 +598,16 @@ private fun MessageBubble(
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (onShareClick != null) {
-                            IconButton(
-                                onClick = onShareClick,
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Share,
-                                    contentDescription = "Send Reply to Another App",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                            }
-                        }
-                        if (onSpeakClick != null) {
-                            IconButton(
-                                onClick = onSpeakClick,
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                                    contentDescription = "Read Reply Aloud",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
+                        IconButton(
+                            onClick = onSpeakClick,
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                                contentDescription = "Read Reply Aloud",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
                         }
                     }
                 }

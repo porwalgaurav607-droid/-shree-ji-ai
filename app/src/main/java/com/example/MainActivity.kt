@@ -1,10 +1,8 @@
 package com.example
 
-import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -21,7 +19,6 @@ class MainActivity : FragmentActivity() {
 
     private lateinit var ttsManager: TtsManager
     private lateinit var prefsManager: PreferencesManager
-    private var activeViewModel: ShreeJiViewModel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,10 +41,6 @@ class MainActivity : FragmentActivity() {
                     ttsManager = ttsManager
                 )
             )
-            activeViewModel = vm
-            LaunchedEffect(Unit) {
-                vm.handleIncomingIntent(intent)
-            }
             val appSettings by vm.appSettings.collectAsStateWithLifecycle()
             val globalConfig by vm.globalConfig.collectAsStateWithLifecycle()
             val effectiveThemePreset = if (appSettings.themePreset == "admin_default" || appSettings.themePreset.isBlank()) {
@@ -63,12 +56,6 @@ class MainActivity : FragmentActivity() {
                 ShreeJiMainShell(viewModel = vm)
             }
         }
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        activeViewModel?.handleIncomingIntent(intent)
     }
 
     override fun onDestroy() {

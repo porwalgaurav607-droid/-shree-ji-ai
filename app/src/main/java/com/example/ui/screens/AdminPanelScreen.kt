@@ -102,7 +102,6 @@ import com.example.data.UserHistoryDetail
 import com.example.data.UserProfile
 import com.example.data.findActivity
 import com.example.ui.components.AGGRESSIVE_CHAT_ANIMATIONS
-import com.example.ui.components.AppConnectorHubCard
 import com.example.ui.components.BUILT_IN_CHAT_ANIMATIONS
 import com.example.ui.components.BannerAdSlot
 import com.example.ui.components.BrandLogo
@@ -146,7 +145,6 @@ fun AdminPanelScreen(
     onTestSpokenText: (String) -> Unit,
     onTestVoiceWithSecrets: (String, AdminSecretsConfig) -> Unit,
     onTestChatAi: (AdminSecretsConfig) -> Unit = {},
-    onTestExternalBridge: (AdminSecretsConfig) -> Unit = {},
     onSaveSettings: (AppGlobalConfig, AdminSecretsConfig) -> Unit,
     onAssignUserPlan: (String, String) -> Unit,
     onInspectUser: (UserProfile) -> Unit,
@@ -170,6 +168,7 @@ fun AdminPanelScreen(
     var onlyExpiringUsers by remember { mutableStateOf(false) }
     var festivalBannerText by remember { mutableStateOf(globalConfig.festivalBannerText) }
     var customSpokenGreeting by remember { mutableStateOf(globalConfig.customSpokenGreeting) }
+    var customAppNickname by remember { mutableStateOf(globalConfig.customAppNickname) }
     var appThemePreset by remember { mutableStateOf(globalConfig.appThemePreset) }
     var chatBackgroundType by remember { mutableStateOf(globalConfig.chatBackgroundType) }
     var chatBackgroundVideoUrl by remember { mutableStateOf(globalConfig.chatBackgroundVideoUrl) }
@@ -211,10 +210,6 @@ fun AdminPanelScreen(
     var bankAccountNumber by remember { mutableStateOf(adminSecrets.bankAccountNumber) }
     var bankIfsc by remember { mutableStateOf(adminSecrets.bankIfsc) }
     var businessUpiId by remember { mutableStateOf(adminSecrets.businessUpiId) }
-    var externalBridgeEnabled by remember { mutableStateOf(adminSecrets.externalBridgeEnabled) }
-    var externalBridgeName by remember { mutableStateOf(adminSecrets.externalBridgeName) }
-    var externalWebhookUrl by remember { mutableStateOf(adminSecrets.externalWebhookUrl) }
-    var externalBridgeToken by remember { mutableStateOf(adminSecrets.externalBridgeToken) }
 
     var showChatApiKey by remember { mutableStateOf(false) }
     var showImageApiKey by remember { mutableStateOf(false) }
@@ -236,6 +231,7 @@ fun AdminPanelScreen(
     LaunchedEffect(globalConfig) {
         festivalBannerText = globalConfig.festivalBannerText
         customSpokenGreeting = globalConfig.customSpokenGreeting
+        customAppNickname = globalConfig.customAppNickname
         appThemePreset = globalConfig.appThemePreset
         chatBackgroundType = globalConfig.chatBackgroundType
         chatBackgroundVideoUrl = globalConfig.chatBackgroundVideoUrl
@@ -277,10 +273,6 @@ fun AdminPanelScreen(
         bankAccountNumber = adminSecrets.bankAccountNumber
         bankIfsc = adminSecrets.bankIfsc
         businessUpiId = adminSecrets.businessUpiId
-        externalBridgeEnabled = adminSecrets.externalBridgeEnabled
-        externalBridgeName = adminSecrets.externalBridgeName
-        externalWebhookUrl = adminSecrets.externalWebhookUrl
-        externalBridgeToken = adminSecrets.externalBridgeToken
     }
 
     fun triggerAddFingerprintFlow() {
@@ -314,6 +306,7 @@ fun AdminPanelScreen(
     fun buildCurrentGlobalConfig(): AppGlobalConfig = globalConfig.copy(
         festivalBannerText = festivalBannerText,
         customSpokenGreeting = customSpokenGreeting,
+        customAppNickname = customAppNickname.trim(),
         appThemePreset = appThemePreset,
         chatBackgroundType = chatBackgroundType,
         chatBackgroundVideoUrl = chatBackgroundVideoUrl,
@@ -354,11 +347,7 @@ fun AdminPanelScreen(
         bankName = bankName,
         bankAccountNumber = bankAccountNumber,
         bankIfsc = bankIfsc,
-        businessUpiId = businessUpiId,
-        externalBridgeEnabled = externalBridgeEnabled,
-        externalBridgeName = externalBridgeName,
-        externalWebhookUrl = externalWebhookUrl,
-        externalBridgeToken = externalBridgeToken
+        businessUpiId = businessUpiId
     )
 
     val logoPickerLauncher = rememberLauncherForActivityResult(
@@ -788,6 +777,45 @@ fun AdminPanelScreen(
                     }
                     OutlinedButton(onClick = { onResetLogo(buildCurrentGlobalConfig()) }) {
                         Text("Reset Default")
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+                OutlinedTextField(
+                    value = customAppNickname,
+                    onValueChange = { customAppNickname = it },
+                    label = { Text("App / AI Nickname (Saved Permanently for All Users)") },
+                    placeholder = { Text("Default: Shree Ji AI (e.g., Ankush AI / My Brand AI)") },
+                    supportingText = {
+                        Text("Updates the top title, welcome greeting, AI identity, and photo watermark permanently for all users.")
+                    },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("admin_custom_app_nickname_input"),
+                    shape = RoundedCornerShape(10.dp)
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            onSaveSettings(buildCurrentGlobalConfig(), buildCurrentSecretsConfig())
+                        },
+                        modifier = Modifier.testTag("save_admin_nickname_button"),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("Save App Nickname")
+                    }
+                    if (customAppNickname.isNotBlank()) {
+                        OutlinedButton(
+                            onClick = {
+                                customAppNickname = ""
+                                onSaveSettings(buildCurrentGlobalConfig(), buildCurrentSecretsConfig())
+                            },
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Reset Default")
+                        }
                     }
                 }
 
@@ -2007,24 +2035,6 @@ fun AdminPanelScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 PlanEditRow("Pro 30 Days", pro30Price, { pro30Price = it }, pro30Limit, { pro30Limit = it })
             }
-        }
-
-        // 7B. Connect App, Assistant (Siri/Google/Custom) & Video Apps Hub
-        item {
-            AppConnectorHubCard(
-                bridgeEnabled = externalBridgeEnabled,
-                bridgeName = externalBridgeName,
-                webhookUrl = externalWebhookUrl,
-                bridgeToken = externalBridgeToken,
-                onBridgeEnabledChange = { externalBridgeEnabled = it },
-                onBridgeNameChange = { externalBridgeName = it },
-                onWebhookUrlChange = { externalWebhookUrl = it },
-                onBridgeTokenChange = { externalBridgeToken = it },
-                onTestConnection = { onTestExternalBridge(buildCurrentSecretsConfig()) },
-                onSaveBridge = {
-                    onSaveSettings(buildCurrentGlobalConfig(), buildCurrentSecretsConfig())
-                }
-            )
         }
 
         // 8. Full User Gmail / Phone Database & Search

@@ -165,9 +165,6 @@ fun ShreeJiMainShell(
     val showExpiryReminderDialog by viewModel.showExpiryReminderDialog.collectAsStateWithLifecycle()
     val isAdminSessionUnlocked by viewModel.isAdminSessionUnlocked.collectAsStateWithLifecycle()
     val showAdminLockDialog by viewModel.showAdminLockDialog.collectAsStateWithLifecycle()
-    val pendingChatPrompt by viewModel.pendingChatPrompt.collectAsStateWithLifecycle()
-    val pendingImagePrompt by viewModel.pendingImagePrompt.collectAsStateWithLifecycle()
-    val pendingEditPhotoUri by viewModel.pendingEditPhotoUri.collectAsStateWithLifecycle()
 
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val snackbarHostState = remember { SnackbarHostState() }
@@ -219,9 +216,10 @@ fun ShreeJiMainShell(
         ?: authUser?.email?.ifBlank { null }
         ?: authUser?.phoneNumber?.ifBlank { null }
         ?: ""
+    val appBrandName = globalConfig.customAppNickname.trim().ifBlank { "Shree Ji AI" }
     val langOpt = remember(appSettings.languageCode) { findAppLanguage(appSettings.languageCode) }
-    val localizedStrings = remember(appSettings.languageCode, userName, isSignedIn) {
-        getLocalizedStrings(appSettings.languageCode, if (isSignedIn) userName else null)
+    val localizedStrings = remember(appSettings.languageCode, userName, isSignedIn, appBrandName) {
+        getLocalizedStrings(appSettings.languageCode, if (isSignedIn) userName else null, appBrandName)
     }
 
     fun openCompanySupportEmail() {
@@ -538,7 +536,7 @@ fun ShreeJiMainShell(
                                     )
                             ) {
                                 Text(
-                                    text = "Shree Ji AI",
+                                    text = appBrandName,
                                     style = MaterialTheme.typography.titleMedium,
                                     maxLines = 1
                                 )
@@ -978,9 +976,7 @@ fun ShreeJiMainShell(
                                     onNewChat = viewModel::startNewChat,
                                     onOpenDrawer = { scope.launch { drawerState.open() } },
                                     onSwitchToTasks = { viewModel.selectTab(MainTab.TASKS) },
-                                    onSwitchToImages = { viewModel.selectTab(MainTab.IMAGES) },
-                                    prefillPrompt = pendingChatPrompt,
-                                    onConsumePrefillPrompt = viewModel::consumePendingChatPrompt
+                                    onSwitchToImages = { viewModel.selectTab(MainTab.IMAGES) }
                                 )
                                 MainTab.TASKS -> TasksScreen(
                                     tasks = tasks,
@@ -1010,13 +1006,8 @@ fun ShreeJiMainShell(
                                         viewModel.generateImage(context, prompt, ratio, photoUri, photoB64, bgUri)
                                     },
                                     onSaveToDevice = { rec -> viewModel.saveImageToDevice(context, rec) },
-                                    onShareToExternalApp = { rec -> viewModel.shareImageToExternalApp(context, rec) },
                                     onDeleteImage = viewModel::deleteGeneratedImage,
-                                    onOpenPlans = { showPlansDialog = true },
-                                    prefillPrompt = pendingImagePrompt,
-                                    onConsumePrefillPrompt = viewModel::consumePendingImagePrompt,
-                                    prefillPhotoUri = pendingEditPhotoUri,
-                                    onConsumePrefillPhotoUri = viewModel::consumePendingEditPhotoUri
+                                    onOpenPlans = { showPlansDialog = true }
                                 )
                                 MainTab.ADMIN -> {
                                     if (isAdmin && isAdminSessionUnlocked) {
@@ -1057,7 +1048,6 @@ fun ShreeJiMainShell(
                                             onTestSpokenText = viewModel::speakTextAloud,
                                             onTestVoiceWithSecrets = viewModel::testAdminVoiceWithSecrets,
                                             onTestChatAi = viewModel::testAdminChatAi,
-                                            onTestExternalBridge = viewModel::testExternalBridgeConnection,
                                             onSaveSettings = viewModel::saveAdminConfiguration,
                                             onAssignUserPlan = viewModel::adminAssignPlan,
                                             onInspectUser = viewModel::inspectUserHistory,
